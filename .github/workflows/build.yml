@@ -5,6 +5,7 @@ on:
     branches: [ "main", "arena/b6993a31-androidinc" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -32,8 +33,28 @@ jobs:
     - name: Build with Gradle
       run: ./gradlew assembleDebug
 
-    - name: Upload APK
+    - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
         name: android-apk
         path: app/build/outputs/apk/debug/app-debug.apk
+
+    - name: Create Release (on main branch push)
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      uses: softprops/action-gh-release@v2
+      with:
+        files: app/build/outputs/apk/debug/app-debug.apk
+        tag_name: v1.0.0
+        name: AndroidINC HelloApp v1.0.0
+        draft: false
+        prerelease: false
+        body: |
+          AndroidINC HelloApp - White "hello" text in the center
+          
+          ## Features
+          - Simple Android app displaying white "hello" text centered on black background
+          - Built with Kotlin and Material Components
+          
+          ## Download
+          - [app-debug.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.0/app-debug.apk)
+
