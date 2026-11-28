@@ -1,21 +1,26 @@
-name: Android Build
+name: Android Build & Release
 
 on:
   push:
-    branches: [ "main", "arena/b6993a31-androidinc" ]
+    tags:
+      - '*'
+    branches:
+      - main
+      - arena/b6993a31-androidinc
   pull_request:
-    branches: [ "main" ]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
-  build:
+  Gradle:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout code
+    - name: checkout code
       uses: actions/checkout@v4
 
-    - name: Set up JDK 17
+    - name: setup jdk
       uses: actions/setup-java@v4
       with:
         distribution: 'temurin'
@@ -52,6 +57,7 @@ jobs:
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
             echo "METHOD2_SUCCESS=true" >> $GITHUB_ENV
+            echo "METHOD2_SUCCESS=true" >> $GITHUB_ENV
             echo "Method 2 succeeded: gradlew initialized"
           else
             echo "METHOD2_SUCCESS=false" >> $GITHUB_ENV
@@ -67,8 +73,9 @@ jobs:
       id: method3
       continue-on-error: true
       run: |
-        echo "Testing Method 3: Direct gradle command"
+        echo "Testing Method 3: Direct Gradle command"
         if command -v gradle &> /dev/null; then
+          echo "METHOD3_SUCCESS=true" >> $GITHUB_ENV
           echo "METHOD3_SUCCESS=true" >> $GITHUB_ENV
           echo "Method 3 succeeded: gradle command available"
         else
@@ -83,12 +90,15 @@ jobs:
         if [ "${{ env.METHOD1_SUCCESS }}" = "true" ]; then
           echo "Using Method 1: ./gradlew1 assembleDebug" >> $GITHUB_OUTPUT
           echo "BUILD_CMD=./gradlew1 assembleDebug" >> $GITHUB_ENV
+          echo "APP_FOLDER=." >> $GITHUB_ENV
         elif [ "${{ env.METHOD2_SUCCESS }}" = "true" ]; then
           echo "Using Method 2: ./gradlew assembleDebug" >> $GITHUB_OUTPUT
           echo "BUILD_CMD=./gradlew assembleDebug" >> $GITHUB_ENV
+          echo "APP_FOLDER=." >> $GITHUB_ENV
         elif [ "${{ env.METHOD3_SUCCESS }}" = "true" ]; then
           echo "Using Method 3: gradle assembleDebug" >> $GITHUB_OUTPUT
           echo "BUILD_CMD=gradle assembleDebug" >> $GITHUB_ENV
+          echo "APP_FOLDER=." >> $GITHUB_ENV
         else
           echo "ERROR: All methods failed!"
           exit 1
@@ -97,18 +107,27 @@ jobs:
     - name: Build with Gradle (Selected Method)
       run: ${{ env.BUILD_CMD }}
 
-    - name: Upload APK Artifact
-      uses: actions/upload-artifact@v4
+    # Use sangatdesai/release-apk action (adapted for current environment)
+    - name: Releasing using sangatdesai/release-apk action
+      if: github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && github.event_name == 'push')
+      uses: sangatdesai/release-apk@main
       with:
-        name: android-apk
-        path: app/build/outputs/apk/debug/app-debug.apk
+        # Using default GITHUB_TOKEN (action documentation mentions it may need custom token,
+        # but we'll try default first as it's preinstalled in GitHub runners)
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      env:
+        APP_FOLDER: app
 
-    - name: Create Release (on main branch push)
-      if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Fallback release creation using gh CLI (if action fails or for non-tag pushes)
+    - name: Create Release Fallback (on main branch push)
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
       run: |
         # Create or update release using gh CLI (preinstalled on runners)
-        RELEASE_TAG="v1.0.0"
-        RELEASE_NAME="AndroidINC HelloApp v1.0.0"
+        RELEASE_TAG="${{ github.ref_name }}"
+        if [ -z "$RELEASE_TAG" ] || [ "$RELEASE_TAG" = "main" ]; then
+          RELEASE_TAG="v1.0.0"
+        fi
+        RELEASE_NAME="AndroidINC HelloApp $RELEASE_TAG"
         RELEASE_BODY="AndroidINC HelloApp - White \"hello\" text in the center
         
         ## Features
@@ -116,7 +135,7 @@ jobs:
         - Built with Kotlin and Material Components
         
         ## Download
-        - [app-debug.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.0/app-debug.apk)"
+        - [app-debug.apk](https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/app-debug.apk)"
         
         # Create release (or update if exists)
         gh release create $RELEASE_TAG app/build/outputs/apk/debug/app-debug.apk \
@@ -125,5 +144,3 @@ jobs:
           --draft=false \
           --prerelease=false \
           --clobber || true
-
-
