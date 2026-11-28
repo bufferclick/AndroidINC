@@ -176,43 +176,33 @@ object SkillTreeData {
                 xs[k] = anchorX[k]; ys[k] = anchorY[k]; strokeOf[k] = si
             }
             val minDx = 172f; val minDy = 100f
-            repeat(500) {
-                for (i in 0 until PER_GROUP) {
-                    xs[i] += (anchorX[i] - xs[i]) * 0.04f
-                    ys[i] += (anchorY[i] - ys[i]) * 0.04f
-                }
-                for (i in 0 until PER_GROUP) {
-                    for (j in i + 1 until PER_GROUP) {
-                        val dx = xs[j] - xs[i]; val dy = ys[j] - ys[i]
-                        val ox = minDx - kotlin.math.abs(dx); val oy = minDy - kotlin.math.abs(dy)
-                        if (ox > 0f && oy > 0f) {
-                            if (ox < oy) {
-                                val push = ox / 2f * if (dx >= 0f) 1f else -1f
-                                xs[i] -= push; xs[j] += push
-                            } else {
-                                val push = oy / 2f * if (dy >= 0f) 1f else -1f
-                                ys[i] -= push; ys[j] += push
-                            }
+            fun separate(rounds: Int, withSprings: Boolean) {
+                repeat(rounds) {
+                    if (withSprings) {
+                        for (i in 0 until PER_GROUP) {
+                            xs[i] += (anchorX[i] - xs[i]) * 0.04f
+                            ys[i] += (anchorY[i] - ys[i]) * 0.04f
                         }
                     }
-                            }
-            repeat(1200) {
-                for (i in 0 until PER_GROUP) {
-                    for (j in i + 1 until PER_GROUP) {
-                        val dx = xs[j] - xs[i]; val dy = ys[j] - ys[i]
-                        val ox = minDx - kotlin.math.abs(dx); val oy = minDy - kotlin.math.abs(dy)
-                        if (ox > 0f && oy > 0f) {
-                            if (ox < oy) {
-                                val push = ox / 2f * if (dx >= 0f) 1f else -1f
-                                xs[i] -= push; xs[j] += push
-                            } else {
-                                val push = oy / 2f * if (dy >= 0f) 1f else -1f
-                                ys[i] -= push; ys[j] += push
+                    for (i in 0 until PER_GROUP) {
+                        for (j in i + 1 until PER_GROUP) {
+                            val dx = xs[j] - xs[i]; val dy = ys[j] - ys[i]
+                            val ox = minDx - kotlin.math.abs(dx); val oy = minDy - kotlin.math.abs(dy)
+                            if (ox > 0f && oy > 0f) {
+                                if (ox < oy) {
+                                    val push = ox / 2f * if (dx >= 0f) 1f else -1f
+                                    xs[i] -= push; xs[j] += push
+                                } else {
+                                    val push = oy / 2f * if (dy >= 0f) 1f else -1f
+                                    ys[i] -= push; ys[j] += push
+                                }
                             }
                         }
                     }
                 }
             }
+            separate(500, withSprings = true)
+            separate(1200, withSprings = false)
             for (k in 0 until PER_GROUP) {
                 val prereq = when {
                     k == 0 -> -1
