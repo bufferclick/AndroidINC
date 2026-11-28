@@ -26,11 +26,14 @@ jobs:
       - name: Assemble Debug APK
         run: ./gradlew assembleDebug
 
+      - name: Rename APK to AnyProcent.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/AnyProcent.apk
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: android-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: AnyProcent
+          path: app/build/outputs/apk/debug/AnyProcent.apk
 
       - name: Create GitHub Release
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
@@ -42,17 +45,19 @@ jobs:
             TAG="v1.0.0"
           fi
           cat > release-notes.md <<'EOF'
-          AndroidINC Incremental - a number, a TAP button, and an economy far more complicated than it has any right to be.
+          And% by Buffer - you make Energy. Then it gets out of hand.
 
           ## Features
-          - Super simple UI: one number, one huge TAP button, one BUY button, one prestige button
-          - 8-tier production cascade, heat, harmonic resonance, Golden Pulses, crits, achievements, and Dark Matter prestige underneath
-          - Auto-saves; offline earnings included (minus 65% temporal friction)
-          - Built with Kotlin and questionable restraint
+          - Vibrant one-button UI: TAP, auto-BUY, and a cryptic status line
+          - GIANT skill tree: 200 upgrades in 10 groups, pan & pinch-zoom, side shortcuts
+          - 7 currencies that all feed each other (Energy, Sparks, Genes, Souls, Stars, Eons, Loops)
+          - 5 reset layers: New Life, Rebirth, Ascension, Transcendence, Buffer Loop
+          - 8-tier generator cascade, heat, resonance, Golden Pulses, crits, achievements, offline earnings
+          - Install AnyProcent.apk and press TAP
           EOF
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APK="app/build/outputs/apk/debug/AnyProcent.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --title "AndroidINC Incremental $TAG" --notes-file release-notes.md
+            gh release create "$TAG" "$APK" --title "And% by Buffer $TAG" --notes-file release-notes.md
           fi
