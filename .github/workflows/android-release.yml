@@ -45,14 +45,15 @@ jobs:
             TAG="v1.0.0"
           fi
           cat > release-notes.md <<'EOF'
-          And% by Buffer - Antimatter Dimensions style incremental. No tapping: buy Dimensions, Dimensions build Dimensions.
+          And% by Buffer - redesigned. No tapping, and now you will not want to stop.
 
           ## Features
-          - Black and white UI. No emojis. The numbers are the decoration.
-          - 8 Dimensions in a production cascade, Buy Max, milestones every 10
-          - Skill tree: 400 upgrades in 10 logo-shaped groups, 10 levels each, pan and pinch-zoom, side shortcuts. Green card buys, red card does not.
-          - 7 currencies and 5 reset layers: New Life, Rebirth, Ascension, Transcendence, Buffer Loop
-          - Offline earnings at full rate with no time cap
+          - Rectangles only. Black and white. Green = you can buy it. Red = you cannot. Everywhere.
+          - THE PERCENT DIAL: lock the sweeping needle in the green zone for instant Energy and a growing combo multiplier. The zone shrinks as your combo grows.
+          - SURGE: fill the meter, then everything is x5 for 20 seconds.
+          - FUSION: burn 10 of a Dimension for a Core. That Dimension is x1.5 forever, and every Core multiplies all production by x1.2.
+          - 8 Dimensions in a cascade, BUY MAX, milestones, 400-upgrade logo-shaped skill tree (non-overlapping cards), 7 currencies, 5 reset layers, full-rate offline earnings with no cap.
+          - Five bottom tabs: GAME, FUSE, TREE, RESETS, STATS.
           - Install AnyProcent.apk
           EOF
           APK="app/build/outputs/apk/debug/AnyProcent.apk"

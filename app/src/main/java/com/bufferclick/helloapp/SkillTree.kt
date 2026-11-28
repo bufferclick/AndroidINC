@@ -137,11 +137,11 @@ object SkillTreeData {
     }
 
     const val PER_GROUP = 40
-    const val WORLD_W = 11800f
-    const val WORLD_H = 4700f
+    const val WORLD_W = 15200f
+    const val WORLD_H = 5800f
 
     fun groupCenter(g: Int): Pair<Float, Float> =
-        Pair(1250f + (g % 5) * 2350f, 1200f + (g / 5) * 2250f)
+        Pair(1500f + (g % 5) * 2800f, 1400f + (g / 5) * 2700f)
 
     val upgrades: List<UpgradeDef> = run {
         val list = ArrayList<UpgradeDef>(groups.size * PER_GROUP)
@@ -161,16 +161,64 @@ object SkillTreeData {
                     }
                 }
             }
-            var prevStroke = -1
+            // sample the shape, then relax: cards push each other apart
+            // while springs pull them back to the logo outline
+            val xs = FloatArray(PER_GROUP)
+            val ys = FloatArray(PER_GROUP)
+            val anchorX = FloatArray(PER_GROUP)
+            val anchorY = FloatArray(PER_GROUP)
+            val strokeOf = IntArray(PER_GROUP)
             for (k in 0 until PER_GROUP) {
                 val idx = (dense.size * k / PER_GROUP).coerceAtMost(dense.size - 1)
-                val (p, strokeIdx) = dense[idx]
+                val (pt, si) = dense[idx]
+                anchorX[k] = cx + pt.x * 1180f
+                anchorY[k] = cy + pt.y * 1080f
+                xs[k] = anchorX[k]; ys[k] = anchorY[k]; strokeOf[k] = si
+            }
+            val minDx = 172f; val minDy = 100f
+            repeat(500) {
+                for (i in 0 until PER_GROUP) {
+                    xs[i] += (anchorX[i] - xs[i]) * 0.04f
+                    ys[i] += (anchorY[i] - ys[i]) * 0.04f
+                }
+                for (i in 0 until PER_GROUP) {
+                    for (j in i + 1 until PER_GROUP) {
+                        val dx = xs[j] - xs[i]; val dy = ys[j] - ys[i]
+                        val ox = minDx - kotlin.math.abs(dx); val oy = minDy - kotlin.math.abs(dy)
+                        if (ox > 0f && oy > 0f) {
+                            if (ox < oy) {
+                                val push = ox / 2f * if (dx >= 0f) 1f else -1f
+                                xs[i] -= push; xs[j] += push
+                            } else {
+                                val push = oy / 2f * if (dy >= 0f) 1f else -1f
+                                ys[i] -= push; ys[j] += push
+                            }
+                        }
+                    }
+                            }
+            repeat(1200) {
+                for (i in 0 until PER_GROUP) {
+                    for (j in i + 1 until PER_GROUP) {
+                        val dx = xs[j] - xs[i]; val dy = ys[j] - ys[i]
+                        val ox = minDx - kotlin.math.abs(dx); val oy = minDy - kotlin.math.abs(dy)
+                        if (ox > 0f && oy > 0f) {
+                            if (ox < oy) {
+                                val push = ox / 2f * if (dx >= 0f) 1f else -1f
+                                xs[i] -= push; xs[j] += push
+                            } else {
+                                val push = oy / 2f * if (dy >= 0f) 1f else -1f
+                                ys[i] -= push; ys[j] += push
+                            }
+                        }
+                    }
+                }
+            }
+            for (k in 0 until PER_GROUP) {
                 val prereq = when {
                     k == 0 -> -1
-                    strokeIdx == prevStroke -> g * PER_GROUP + k - 1
-                    else -> g * PER_GROUP // new stroke branches off the group's root node
+                    strokeOf[k] == strokeOf[k - 1] -> g * PER_GROUP + k - 1
+                    else -> g * PER_GROUP
                 }
-                prevStroke = strokeIdx
                 val noun = nouns[g][k % nouns[g].size]
                 list.add(
                     UpgradeDef(
@@ -180,12 +228,11 @@ object SkillTreeData {
                         currency = groups[g].currency,
                         baseCost = baseCostFor(g, k),
                         prereq = prereq,
-                        x = cx + p.x * 1080f,
-                        y = cy + p.y * 980f
+                        x = xs[k],
+                        y = ys[k]
                     )
                 )
             }
-        }
         list
     }
 }
@@ -261,7 +308,7 @@ class SkillTreeView(context: Context) : View(context) {
     fun focusGroup(g: Int) {
         if (width == 0) return
         val (cx, cy) = SkillTreeData.groupCenter(g)
-        scaleF = 0.52f
+        scaleF = 0.48f
         offsetX = width / 2f - cx * scaleF
         offsetY = height / 2f - cy * scaleF
         invalidate()
@@ -344,7 +391,7 @@ class SkillTreeView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         for (i in 0 until 90) {
-            val x = ((i * 733) % 11800).toFloat(); val y = ((i * 391) % 4700).toFloat()
+            val x = ((i * 733) % 15200).toFloat(); val y = ((i * 391) % 5800).toFloat()
             canvas.drawCircle(offsetX + x * scaleF, offsetY + y * scaleF, 2f, dotPaint)
         }
         canvas.save()
@@ -361,9 +408,9 @@ class SkillTreeView(context: Context) : View(context) {
         for (g in SkillTreeData.groups.indices) {
             val (cx, cy) = SkillTreeData.groupCenter(g)
             labelPaint.textSize = 52f
-            canvas.drawText(SkillTreeData.groups[g].name, cx, cy - 1120f, labelPaint)
+            canvas.drawText(SkillTreeData.groups[g].name, cx, cy - 1240f, labelPaint)
             labelPaint.textSize = 30f
-            canvas.drawText(SkillTreeData.groups[g].bonus, cx, cy - 1070f, labelPaint)
+            canvas.drawText(SkillTreeData.groups[g].bonus, cx, cy - 1190f, labelPaint)
         }
         for (u in SkillTreeData.upgrades) {
             val level = levels[u.id]
@@ -375,9 +422,9 @@ class SkillTreeView(context: Context) : View(context) {
                 else -> Color.rgb(153, 27, 27)      // red: not buyable
             }
             val rect = RectF(u.x - NODE_W / 2f, u.y - NODE_H / 2f, u.x + NODE_W / 2f, u.y + NODE_H / 2f)
-            canvas.drawRoundRect(rect, 14f, 14f, cardPaint)
+            canvas.drawRect(rect, cardPaint)
             borderPaint.color = if (maxed) Color.WHITE else Color.argb(160, 255, 255, 255)
-            canvas.drawRoundRect(rect, 14f, 14f, borderPaint)
+            canvas.drawRect(rect, borderPaint)
 
             textPaint.color = if (maxed) Color.BLACK else Color.WHITE
             textPaint.typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -396,7 +443,38 @@ class SkillTreeView(context: Context) : View(context) {
         if (name.length <= 13) name else name.substring(0, 12) + "."
 
     companion object {
-        const val NODE_W = 154f
-        const val NODE_H = 80f
+        const val NODE_W = 158f
+        const val NODE_H = 86f
+    }
+}
+
+/** The Percent Dial: a needle sweeping 0-100%, a green target zone. Rectangles only. */
+class PercentDialView(context: Context) : View(context) {
+    var percent = 0.0
+    var targetLow = 70.0
+    var targetHigh = 85.0
+
+    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.WHITE; strokeWidth = 3f }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val zone = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(21, 128, 61) }
+    private val needle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(220, 38, 38); strokeWidth = 5f }
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 34f; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val pad = 6f
+        val w = width - pad * 2
+        val zx = pad + (targetLow / 100.0 * w).toFloat()
+        val zw = ((targetHigh - targetLow) / 100.0 * w).toFloat()
+        canvas.drawRect(zx, pad, zx + zw, height - pad, zone)
+        val fw = (percent / 100.0 * w).toFloat()
+        fill.color = Color.argb(70, 255, 255, 255)
+        canvas.drawRect(pad, pad, pad + fw, height - pad, fill)
+        val nx = pad + fw
+        canvas.drawLine(nx, 0f, nx, height.toFloat(), needle)
+        canvas.drawRect(pad, pad, width - pad, height - pad, border)
+        txt.textSize = height * 0.52f
+        val label = "${percent.toInt()}%"
+        canvas.drawText(label, pad + 14f, height * 0.72f, txt)
     }
 }

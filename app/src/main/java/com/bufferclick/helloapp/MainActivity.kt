@@ -12,7 +12,6 @@ import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -70,6 +69,21 @@ class MainActivity : AppCompatActivity() {
     private var tickCount = 0L
 
     private val upgradeLevels = IntArray(SkillTreeData.groups.size * SkillTreeData.PER_GROUP)
+
+    // ----- the Percent Dial, Surge, and Fusion (the new core loop) -----
+    private var combo = 0
+    private var bestCombo = 0
+    private var comboExpiresAt = -1.0
+    private var targetCenter = 80.0
+    private var targetHalfWidth = 7.0
+    private var surgeMeter = 0.0
+    private var surgeUntil = -1.0
+    private var cores = 0
+    private val fuseLevels = IntArray(8)
+    private var totalLocks = 0L
+    private var perfectLocks = 0L
+    private var totalFuses = 0L
+    private var surgeActivations = 0L
     private val achievementThresholds = doubleArrayOf(1e3, 1e5, 1e7, 1e9, 1e11, 1e13, 1e15, 1e18, 1e21, 1e24)
 
     private lateinit var prefs: SharedPreferences
@@ -86,6 +100,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var treeView: SkillTreeView
     private lateinit var treeCurrencyText: TextView
     private lateinit var treeHintText: TextView
+    private lateinit var fuseScreen: ScrollView
+    private lateinit var statsScreen: ScrollView
+    private lateinit var statsText: TextView
+    private lateinit var dialView: PercentDialView
+    private lateinit var dialInfoText: TextView
+    private lateinit var lockButton: Button
+    private lateinit var surgeButton: Button
+    private lateinit var surgeInfoText: TextView
+    private lateinit var buyMaxButton: Button
+    private val fuseInfoTexts = ArrayList<TextView>()
+    private val fuseButtons = ArrayList<Button>()
     private val dimInfoTexts = ArrayList<TextView>()
     private val dimButtons = ArrayList<Button>()
     private val resetInfoTexts = ArrayList<TextView>()
@@ -130,8 +155,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun outline(color: Int = Color.WHITE, fill: Int = Color.BLACK, radius: Int = 10, stroke: Int = 2) =
         GradientDrawable().apply {
-            setColor(fill); cornerRadius = dp(radius).toFloat(); setStroke(dp(stroke), color)
+            setColor(fill); cornerRadius = 0f; setStroke(dp(stroke), color) // rectangles. only rectangles.
         }
+
+    private fun fillRect(color: Int) = GradientDrawable().apply {
+        setColor(color); cornerRadius = 0f; setStroke(dp(2), Color.WHITE)
+    }
+
+    private val greenBg by lazy { fillRect(Color.rgb(21, 128, 61)) }
+    private val redBg by lazy { fillRect(Color.rgb(153, 27, 27)) }
 
     private fun plainButton(text: String, size: Float = 15f) = Button(this).apply {
         this.text = text; textSize = size; setTextColor(Color.WHITE)
@@ -166,7 +198,6 @@ class MainActivity : AppCompatActivity() {
             text = "by Buffer"; textSize = 15f; setTextColor(Color.GRAY); gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, dp(30))
         })
-        splashLayout.addView(ProgressBar(this))
         splashLayout.addView(TextView(this).apply {
             text = "LOADING"; textSize = 12f; setTextColor(Color.GRAY)
             gravity = Gravity.CENTER; setPadding(0, dp(16), 0, 0)
@@ -183,12 +214,14 @@ class MainActivity : AppCompatActivity() {
         }
         val content = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
         buildGameScreen(content)
+        buildFuseScreen(content)
         buildTreeScreen(content)
         buildResetScreen(content)
+        buildStatsScreen(content)
         mainLayout.addView(content)
 
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
-        for ((i, label) in arrayOf("GAME", "TREE", "RESETS").withIndex()) {
+        for ((i, label) in arrayOf("GAME", "FUSE", "TREE", "RESETS", "STATS").withIndex()) {
             nav.addView(plainButton(label, 14f).apply {
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), 0) }
                 setOnClickListener { showScreen(i) }
@@ -204,9 +237,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun showScreen(i: Int) {
         gameScreen.visibility = if (i == 0) View.VISIBLE else View.GONE
-        treeScreen.visibility = if (i == 1) View.VISIBLE else View.GONE
-        resetScreen.visibility = if (i == 2) View.VISIBLE else View.GONE
-        if (i == 1) treeView.refreshState()
+        fuseScreen.visibility = if (i == 1) View.VISIBLE else View.GONE
+        treeScreen.visibility = if (i == 2) View.VISIBLE else View.GONE
+        resetScreen.visibility = if (i == 3) View.VISIBLE else View.GONE
+        statsScreen.visibility = if (i == 4) View.VISIBLE else View.GONE
+        if (i == 2) treeView.refreshState()
         refreshUi()
     }
 
@@ -234,10 +269,41 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(8), 0, dp(4))
         }
         gameScreen.addView(eventText)
-        gameScreen.addView(plainButton("BUY MAX - ALL DIMENSIONS", 14f).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, dp(8)) }
+        dialInfoText = TextView(this).apply {
+            textSize = 13f; typeface = Typeface.MONOSPACE; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(4))
+        }
+        gameScreen.addView(dialInfoText)
+        dialView = PercentDialView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dp(52))
+        }
+        gameScreen.addView(dialView)
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        lockButton = plainButton("LOCK", 20f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(0, 0, dp(5), 0) }
+            setOnClickListener { doLock() }
+        }
+        actionRow.addView(lockButton)
+        surgeButton = plainButton("SURGE", 20f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(5), 0, 0, 0) }
+            setOnClickListener { activateSurge() }
+        }
+        actionRow.addView(surgeButton)
+        gameScreen.addView(actionRow)
+        surgeInfoText = TextView(this).apply {
+            textSize = 12f; typeface = Typeface.MONOSPACE; setTextColor(Color.GRAY)
+            gravity = Gravity.CENTER; setPadding(0, dp(5), 0, 0)
+        }
+        gameScreen.addView(surgeInfoText)
+
+        buyMaxButton = plainButton("BUY MAX - ALL DIMENSIONS", 14f).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, dp(8)) }
             setOnClickListener { buyMaxAll() }
-        })
+        }
+        gameScreen.addView(buyMaxButton)
 
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         for (i in names.indices) {
@@ -281,6 +347,52 @@ class MainActivity : AppCompatActivity() {
         }
         gameScreen.addView(statusText)
         content.addView(gameScreen, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun buildFuseScreen(content: FrameLayout) {
+        val inner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(4), dp(4), dp(10))
+        }
+        inner.addView(TextView(this).apply {
+            text = "FUSION"; textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+        })
+        inner.addView(TextView(this).apply {
+            text = "Burn 10 of a Dimension. Get 1 Core and that Dimension is x1.5 stronger, forever. Each Core also multiplies ALL production by x1.2."
+            textSize = 13f; setTextColor(Color.GRAY); setPadding(0, dp(4), 0, dp(10))
+        })
+        for (i in names.indices) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = outline(Color.DKGRAY, Color.BLACK, 0, 1)
+                setPadding(dp(12), dp(9), dp(9), dp(9))
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(7)) }
+            }
+            val info = TextView(this).apply {
+                textSize = 13f; typeface = Typeface.MONOSPACE; setTextColor(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            }
+            fuseInfoTexts.add(info)
+            row.addView(info)
+            val btn = plainButton("FUSE", 13f).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(96), -2)
+                val idx = i
+                setOnClickListener { fuseDimension(idx) }
+            }
+            fuseButtons.add(btn)
+            row.addView(btn)
+            inner.addView(row)
+        }
+        fuseScreen = ScrollView(this).apply { visibility = View.GONE; addView(inner) }
+        content.addView(fuseScreen, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun buildStatsScreen(content: FrameLayout) {
+        statsText = TextView(this).apply {
+            textSize = 14f; typeface = Typeface.MONOSPACE; setTextColor(Color.WHITE)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+        }
+        statsScreen = ScrollView(this).apply { visibility = View.GONE; addView(statsText) }
+        content.addView(statsScreen, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun buildTreeScreen(content: FrameLayout) {
@@ -421,8 +533,32 @@ class MainActivity : AppCompatActivity() {
             }
             val c = cost(i)
             dimButtons[i].text = "BUY\n${format(c)}"
-            dimButtons[i].setTextColor(if (c <= units) Color.WHITE else Color.DKGRAY)
+            dimButtons[i].background = if (c <= units) greenBg else redBg
+            dimButtons[i].setTextColor(Color.WHITE)
         }
+
+        if (::dialView.isInitialized) {
+            val pct = dialPercent()
+            dialView.percent = pct
+            dialView.targetLow = targetCenter - targetHalfWidth
+            dialView.targetHigh = targetCenter + targetHalfWidth
+            dialView.invalidate()
+            val inZone = kotlin.math.abs(pct - targetCenter) <= targetHalfWidth
+            dialInfoText.text = "DIAL ${pct.toInt()}% | TARGET ${(targetCenter - targetHalfWidth).toInt()}-${(targetCenter + targetHalfWidth).toInt()}% | COMBO x$combo (+${combo * 8}%)"
+            lockButton.background = if (inZone) greenBg else redBg
+            val surgeActive = playTime < surgeUntil
+            surgeInfoText.text = when {
+                surgeActive -> "SURGE ACTIVE: x5 for ${max(0.0, surgeUntil - playTime).toInt()}s"
+                else -> "SURGE ${surgeMeter.toInt()}/100 - fills from production and PERFECT locks"
+            }
+            surgeButton.background = if (surgeActive || surgeMeter >= 100.0) greenBg else redBg
+            buyMaxButton.background = if (bestBuyIndex() >= 0) greenBg else redBg
+        }
+        for (i in fuseInfoTexts.indices) {
+            fuseInfoTexts[i].text = "D${i + 1} ${names[i]}: ${format(amount[i])} owned | fused x${fuseLevels[i]} | Cores: $cores"
+            fuseButtons[i].background = if (amount[i] >= 10.0) greenBg else redBg
+        }
+        if (::statsText.isInitialized) statsText.text = buildStats()
 
         if (::treeCurrencyText.isInitialized) {
             treeCurrencyText.text = currencyLine()
@@ -433,9 +569,8 @@ class MainActivity : AppCompatActivity() {
         for (layer in resetInfoTexts.indices) {
             resetInfoTexts[layer].text = resetInfo(layer)
             resetButtons[layer].text = resetButtonLabel(layer)
-            resetButtons[layer].setTextColor(
-                if (resetGain(layer) >= 1) Color.WHITE else Color.DKGRAY
-            )
+            resetButtons[layer].background = if (resetGain(layer) >= 1) greenBg else redBg
+            resetButtons[layer].setTextColor(Color.WHITE)
         }
     }
 
@@ -447,6 +582,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun tick(dt: Double) {
         playTime += dt
+        if (combo > 0 && playTime > comboExpiresAt) combo = 0
+        if (playTime >= surgeUntil) {
+            surgeMeter = min(100.0, surgeMeter + dt * (0.4 + amount.sum() * 0.004))
+        }
         if (playTime >= nextPulseAt) {
             pulseUntil = playTime + 15.0 + groupLevels(5) * 0.2
             nextPulseAt = playTime + max(35.0, 90.0 + Random.nextDouble(0.0, 90.0) - groupLevels(5) * 1.0)
@@ -478,8 +617,9 @@ class MainActivity : AppCompatActivity() {
             val nextTierSynergy = if (i < 7) 1.0 + min(amount[i + 1], 5_000.0) * 0.002
                 else 1.0 + loops * 0.02 + genes * 0.005
             val pyro = if (i >= 4) 1.06.pow(groupLevels(7).toDouble()) else 1.0
+            val fusion = 1.5.pow(fuseLevels[i].toDouble())
             val harmonic = 1.0 + 0.02 * ((bought.sum() + i * 7) % 5)
-            baseRate[i] * milestone * nextTierSynergy * pyro * harmonic * global
+            baseRate[i] * milestone * nextTierSynergy * pyro * fusion * harmonic * global
         }
     }
 
@@ -491,7 +631,10 @@ class MainActivity : AppCompatActivity() {
             1.03.pow(groupLevels(6).toDouble()) *
             1.04.pow(groupLevels(9).toDouble())
         val pulseFactor = (if (pulseUntil > playTime) 3.0 else 1.0) + groupLevels(1) * 0.01
-        return currencySynergy * treeMult * (1.0 + achievements() * 0.07) * resonanceValue() * pulseFactor
+        val comboFactor = 1.0 + combo * 0.08
+        val surgeFactor = if (playTime < surgeUntil) 5.0 else 1.0
+        val coresFactor = 1.2.pow(cores.toDouble())
+        return currencySynergy * treeMult * (1.0 + achievements() * 0.07) * resonanceValue() * pulseFactor * comboFactor * surgeFactor * coresFactor
     }
 
     private fun chainValue(tier: Int): Double {
@@ -551,6 +694,78 @@ class MainActivity : AppCompatActivity() {
         }
         if (boughtAny) { lastEvent = "Bought everything worth buying."; save() }
         refreshUi()
+    }
+
+    // ================= the dial, surge, fusion =================
+
+    private fun dialPercent(): Double = 50.0 + 50.0 * sin(playTime * 1.35)
+
+    private fun doLock() {
+        totalLocks++
+        val pct = dialPercent()
+        val dist = kotlin.math.abs(pct - targetCenter)
+        when {
+            dist <= targetHalfWidth -> {
+                combo++
+                if (combo > bestCombo) bestCombo = combo
+                comboExpiresAt = playTime + 15.0
+                perfectLocks++
+                surgeMeter = min(100.0, surgeMeter + 25.0)
+                val burst = max(10.0, unitsPerSecond() * 12.0 * (1.0 + combo * 0.2))
+                addUnits(burst)
+                lastEvent = "PERFECT LOCK. Combo x$combo. +${format(burst)} Energy"
+            }
+            dist <= targetHalfWidth * 2.5 -> {
+                val burst = max(5.0, unitsPerSecond() * 4.0)
+                addUnits(burst)
+                lastEvent = "Close. +${format(burst)} Energy. Combo kept at x$combo"
+            }
+            else -> {
+                combo = 0
+                val burst = max(2.0, unitsPerSecond() * 1.0)
+                addUnits(burst)
+                lastEvent = "Miss. Combo lost. +${format(burst)} Energy"
+            }
+        }
+        targetCenter = 15.0 + Random.nextDouble(0.0, 70.0)
+        targetHalfWidth = max(3.5, 8.0 - combo * 0.4)
+        save(); refreshUi()
+    }
+
+    private fun activateSurge() {
+        if (playTime < surgeUntil || surgeMeter < 100.0) return
+        surgeMeter = 0.0
+        surgeUntil = playTime + 20.0
+        surgeActivations++
+        lastEvent = "SURGE. Everything x5 for 20 seconds."
+        save(); refreshUi()
+    }
+
+    private fun fuseDimension(i: Int) {
+        if (amount[i] < 10.0) return
+        amount[i] -= 10.0
+        fuseLevels[i]++
+        cores++
+        totalFuses++
+        lastEvent = "Fused 10 D${i + 1}. Core gained. D${i + 1} is x1.5 stronger forever."
+        save(); refreshUi()
+    }
+
+    private fun buildStats(): String {
+        val mins = (playTime / 60).toLong()
+        return "AND% - STATISTICS\nby Buffer\n\n" +
+            "Energy (lifetime): ${format(lifetimeUnits)}\n" +
+            "Energy per second: ${format(unitsPerSecond())}\n" +
+            "Play time: ${mins} min\n\n" +
+            "Dimensions bought: ${bought.sum()}\n" +
+            "Dial locks: $totalLocks (perfect: $perfectLocks)\n" +
+            "Best combo: x$bestCombo\n" +
+            "Surges activated: $surgeActivations\n" +
+            "Fusions: $totalFuses | Cores: $cores (x${format(1.2.pow(cores.toDouble()))} to everything)\n\n" +
+            "Tree levels: ${upgradeLevels.sum()} / ${UpgradeDef.MAX_LEVEL * upgradeLevels.size}\n" +
+            "Achievements: ${achievements()} / 10\n" +
+            "Resets: New Life x${totalResets[0]} | Rebirth x${totalResets[1]} | Ascension x${totalResets[2]} | Transcendence x${totalResets[3]} | Buffer Loop x${totalResets[4]}\n\n" +
+            "Currencies\nSparks ${format(sparks)}\nGenes ${format(genes)}\nSouls ${format(souls)}\nStars ${format(stars)}\nEons ${format(eons)}\nLoops ${format(loops)}"
     }
 
     // ================= skill tree =================
@@ -671,12 +886,18 @@ class MainActivity : AppCompatActivity() {
             .putString("amount", amount.joinToString(","))
             .putString("bought", bought.joinToString(","))
             .putString("upgradeLevels", upgradeLevels.joinToString(","))
+            .putInt("cores", cores)
+            .putString("fuseLevels", fuseLevels.joinToString(","))
+            .putLong("totalLocks", totalLocks).putLong("perfectLocks", perfectLocks)
+            .putLong("totalFuses", totalFuses).putLong("surgeActivations", surgeActivations)
+            .putLong("bestCombo", bestCombo.toLong())
             .putLong("lastSeen", System.currentTimeMillis())
             .apply()
     }
 
     /** Offline earnings: full production rate, no time cap, no tax. Like you never left. */
     private fun load(): Double {
+        if (!prefs.contains("lastSeen")) { units = 10.0; return 0.0 } // fresh start: exactly one Dimension 1
         fun str(key: String): Double = prefs.getString(key, "0")?.toDoubleOrNull() ?: 0.0
         units = str("units"); runUnits = str("runUnits"); lifetimeUnits = str("lifetimeUnits"); playTime = str("playTime")
         sparks = str("sparks"); genes = str("genes"); souls = str("souls"); stars = str("stars"); eons = str("eons"); loops = str("loops")
@@ -688,6 +909,11 @@ class MainActivity : AppCompatActivity() {
         prefs.getString("upgradeLevels", null)?.split(",")?.forEachIndexed { i, s ->
             if (i < upgradeLevels.size) upgradeLevels[i] = (s.toIntOrNull() ?: 0).coerceIn(0, UpgradeDef.MAX_LEVEL)
         }
+        cores = prefs.getInt("cores", 0)
+        prefs.getString("fuseLevels", null)?.split(",")?.forEachIndexed { i, s -> if (i < 8) fuseLevels[i] = s.toIntOrNull() ?: 0 }
+        totalLocks = prefs.getLong("totalLocks", 0); perfectLocks = prefs.getLong("perfectLocks", 0)
+        totalFuses = prefs.getLong("totalFuses", 0); surgeActivations = prefs.getLong("surgeActivations", 0)
+        bestCombo = prefs.getLong("bestCombo", 0).toInt()
         knownAchievements = achievements()
 
         val lastSeen = prefs.getLong("lastSeen", 0L)
