@@ -2,66 +2,55 @@ name: Android Release APK
 
 on:
   push:
-    tags:
-      - '*'
-    branches:
-      - main
-      - arena/b6993a31-androidinc
+    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    - name: Configure Java 17
-      uses: actions/setup-java@v4
-      with:
-        distribution: 'temurin'
-        java-version: '17'
+      - name: Configure Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
 
-    - name: Install Gradle 8.5
-      run: |
-        sudo apt-get update -y
-        sudo apt-get install -y wget unzip
-        wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip -O gradle.zip
-        unzip -q gradle.zip -d ./gradle-home
-        export PATH="$PWD/gradle-home/gradle-8.5/bin:$PATH"
-        gradle wrapper --gradle-version 8.5 --distribution-type all
-        chmod +x ./gradlew
+      - name: Assemble Debug APK
+        run: ./gradlew assembleDebug
 
-    - name: Assemble Debug APK
-      run: ./gradlew assembleDebug
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
 
-    - name: Create GitHub Release
-      if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
-      run: |
-        TAG="${{ github.ref_name }}"
-        if [ "$TAG" = "main" ] || [ -z "$TAG" ]; then
-          TAG="v1.0.0"
-        fi
-        NAME="AndroidINC HelloApp $TAG"
-        NOTES="AndroidINC HelloApp - White \"hello\" text in the center
+      - name: Create GitHub Release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "$TAG" = "main" ]; then
+            TAG="v1.0.0"
+          fi
+          cat > release-notes.md <<'EOF'
+          AndroidINC HelloApp - white "hello" text in the center on a black background.
 
-## Features
-- Simple Android app displaying white \"hello\" text centered on black background
-- Built with Kotlin and Material Components
-
-## Download
-- [app-debug.apk](https://github.com/${{ github.repository }}/releases/download/$TAG/app-debug.apk)"
-
-        gh release create $TAG app/build/outputs/apk/debug/app-debug.apk \
-          --title "$NAME" \
-          --notes "$NOTES" \
-          --draft=false \
-          --prerelease=false \
-          --clobber || true
-
-    - name: Upload APK Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: android-apk
-        path: app/build/outputs/apk/debug/app-debug.apk
+          ## Features
+          - Simple Android app displaying white "hello" text centered on a black background
+          - Built with Kotlin and Material Components
+          EOF
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "AndroidINC HelloApp $TAG" --notes-file release-notes.md
+          fi

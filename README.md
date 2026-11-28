@@ -10,7 +10,7 @@ This repository contains an Android app that displays white text "hello" in the 
 
 ## GitHub Actions CI/CD
 
-The `.github/workflows/build.yml` file will automatically build the `.apk` file on every push or pull request to `main` or `arena/b6993a31-androidinc`.
+The `.github/workflows/android-release.yml` file will automatically build the `.apk` file on every push to `main`, on `v*` tags, or when run manually from the Actions tab. It uploads the APK as a workflow artifact and, on `main`/tags, attaches it to a GitHub Release.
 
 ## Features
 
