@@ -42,15 +42,17 @@ jobs:
             TAG="v1.0.0"
           fi
           cat > release-notes.md <<'EOF'
-          AndroidINC HelloApp - white "hello" text in the center on a black background.
+          AndroidINC Incremental - a number, a TAP button, and an economy far more complicated than it has any right to be.
 
           ## Features
-          - Simple Android app displaying white "hello" text centered on a black background
-          - Built with Kotlin and Material Components
+          - Super simple UI: one number, one huge TAP button, one BUY button, one prestige button
+          - 8-tier production cascade, heat, harmonic resonance, Golden Pulses, crits, achievements, and Dark Matter prestige underneath
+          - Auto-saves; offline earnings included (minus 65% temporal friction)
+          - Built with Kotlin and questionable restraint
           EOF
           APK="app/build/outputs/apk/debug/app-debug.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --title "AndroidINC HelloApp $TAG" --notes-file release-notes.md
+            gh release create "$TAG" "$APK" --title "AndroidINC Incremental $TAG" --notes-file release-notes.md
           fi
