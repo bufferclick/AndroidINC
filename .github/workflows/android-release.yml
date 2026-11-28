@@ -45,15 +45,15 @@ jobs:
             TAG="v1.0.0"
           fi
           cat > release-notes.md <<'EOF'
-          And% by Buffer - you make Energy. Then it gets out of hand.
+          And% by Buffer - Antimatter Dimensions style incremental. No tapping: buy Dimensions, Dimensions build Dimensions.
 
           ## Features
-          - Vibrant one-button UI: TAP, auto-BUY, and a cryptic status line
-          - GIANT skill tree: 200 upgrades in 10 groups, pan & pinch-zoom, side shortcuts
-          - 7 currencies that all feed each other (Energy, Sparks, Genes, Souls, Stars, Eons, Loops)
-          - 5 reset layers: New Life, Rebirth, Ascension, Transcendence, Buffer Loop
-          - 8-tier generator cascade, heat, resonance, Golden Pulses, crits, achievements, offline earnings
-          - Install AnyProcent.apk and press TAP
+          - Black and white UI. No emojis. The numbers are the decoration.
+          - 8 Dimensions in a production cascade, Buy Max, milestones every 10
+          - Skill tree: 400 upgrades in 10 logo-shaped groups, 10 levels each, pan and pinch-zoom, side shortcuts. Green card buys, red card does not.
+          - 7 currencies and 5 reset layers: New Life, Rebirth, Ascension, Transcendence, Buffer Loop
+          - Offline earnings at full rate with no time cap
+          - Install AnyProcent.apk
           EOF
           APK="app/build/outputs/apk/debug/AnyProcent.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then

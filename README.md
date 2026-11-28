@@ -1,54 +1,35 @@
 # And% — by Buffer
 
-![icon](app/src/main/res/mipmap-xxxhdpi/ic_launcher.png)
+Black and white. No emojis. You do not tap anything.
 
-You make **⚡ Energy**. That's it. That's the game.
-(Then there are 6 other currencies, a 200-upgrade skill tree, and five ways to delete your progress.)
+An Antimatter-Dimensions-style incremental: buy **Dimensions**. Dimension 1 makes **Energy**. Every Dimension above it makes more of the Dimension below it. Then there is a skill tree the size of a small country.
 
-## What's on screen
+## Screens
 
-Three tabs, no menus, no mercy:
+- **GAME** — your Energy, production per second, all currencies, and the 8 Dimensions. Each shows its amount, its x2-per-10-bought milestone multiplier, and what it produces. Buy one at a time, or hit **BUY MAX** and let it spend everything sensibly.
+- **TREE** — the skill tree (below).
+- **RESETS** — New Life, Rebirth, Ascension, Transcendence, Buffer Loop. Each wipes everything below it for a stronger currency. Tree upgrades and achievements never reset.
 
-- **⚡ GAME** — one huge vibrant TAP button, one BUY button that does the optimization math for you, every currency you own, and a cryptic status line.
-- **🌳 TREE** — the GIANT skill tree (below).
-- **♻ RESETS** — the reset layers (below).
+## The skill tree
 
-## The GIANT skill tree
+**400 upgrades. 10 groups. 10 levels each. 4,000 total levels.**
 
-**200 upgrades · 10 groups · drag to pan · pinch (or +/−) to zoom.**
+Every group's nodes are laid out in the shape of that group's logo: VOLT is a lightning bolt, GENE is a hexagon ring, SOUL is a ring with a core, STAR is a star, CHRONO is an hourglass, LOOP is an infinity loop, PYRO is rising heat waves, WAVE is a sine wave, EMBER is a four-point spark, BUFFER is the letter B.
 
-Side shortcut buttons fly you straight to a group: **VOLT ⚡ · EMBER ✧ · GENE ⌬ · SOUL ◉ · STAR ✦ · CHRONO ⌛ · LOOP ∞ · PYRO ♨ · WAVE ∿ · BUFFER β**.
+- Drag to pan. Pinch (or + / -) to zoom. ALL shows the whole tree.
+- Side buttons fly straight to a group.
+- Each card shows the upgrade **name**, **levels bought (e.g. 4/10)**, and **price**.
+- **Pressing a green card buys one level. A red card cannot be bought** (too expensive, locked behind the previous node, or maxed cards turn white). No "you need X more" nagging — the color is the message.
+- Nodes unlock along their shape's path: finish a node to reach the next.
 
-Each group is 4 branches of 5 upgrades, chained so branches unlock in order. *Every* upgrade gives **+16% to everything**, plus its group's specialty (crits, heat forgiveness, resonance, offline earnings, reset gains…). The BUFFER group is by Buffer and is suspiciously strong.
+Every level adds production; each group also has a specialty (VOLT: raw Energy output, EMBER: pulses and Sparks, GENE/SOUL/STAR/CHRONO: reset gains, PYRO: high-tier Dimensions, WAVE: resonance, LOOP and BUFFER: heavy multipliers — BUFFER is by Buffer and is stronger than it should be).
 
-## Currencies (all feeding each other)
+## Currencies
 
-| Currency | From | Feeds |
-| --- | --- | --- |
-| ⚡ Energy | TAP + generator cascade | everything basic, VOLT/PYRO upgrades |
-| ✧ Sparks | crits, Golden Pulses | EMBER/WAVE upgrades, global multiplier |
-| ⌬ Genes | 🧬 New Life | production, taps, GENE upgrades |
-| ◉ Souls | ◉ Rebirth | Genes gains, SOUL upgrades, production |
-| ✦ Stars | ✦ Ascension | Souls gains, STAR upgrades, production |
-| ⌛ Eons | ⌛ Transcendence | Ascension gains, CHRONO upgrades, production |
-| ∞ Loops | ∞ Buffer Loop | *everything*, LOOP/BUFFER upgrades |
+Energy (Dimensions) · Sparks (Dimension 8 and Golden Pulses) · Genes (New Life) · Souls (Rebirth) · Stars (Ascension) · Eons (Transcendence) · Loops (Buffer Loop). Holding any reset currency boosts production; spending it in the tree boosts it differently.
 
-Holding any currency boosts production — spending it on the tree boosts it more. Choose wisely, or don't. Just press TAP.
-
-## Reset layers
-
-1. **🧬 New Life** (100K ⚡) → ⌬ Genes
-2. **◉ Rebirth** (30 ⌬ in a life) → ◉ Souls
-3. **✦ Ascension** (25 ◉) → ✦ Stars
-4. **⌛ Transcendence** (20 ✦) → ⌛ Eons
-5. **∞ Buffer Loop** (12 ⌛) → ∞ Loops
-
-Each layer wipes everything below it. Skill tree upgrades and achievements are forever.
-
-## Still under the hood
-
-8 generator tiers that manufacture each other, tap heat (spam = overheat), two-sine-wave harmonic resonance, random Golden Pulses (×3), crits, 10 permanent achievements, and offline earnings with a temporal tax. Loading screen included, because Buffer has standards.
+Also still running: milestone doublings, next-tier synergy, a two-frequency resonance multiplier, Golden Pulses (x3), 10 permanent achievements, and **offline earnings at full rate with no time cap and no tax** — leave for a year, come back to a year of production.
 
 ## Get the APK
 
-GitHub Actions builds **`AnyProcent.apk`** on pushes to `main`, `v*` tags, or manual dispatch — download the `AnyProcent` artifact from a run, or the file attached to a GitHub Release. Unsigned debug APK; fine for testing.
+GitHub Actions builds **AnyProcent.apk** on pushes to `main`, on `v*` tags, or on manual dispatch. Download the `AnyProcent` artifact from a workflow run, or from a GitHub Release. Unsigned debug APK; fine for testing.
