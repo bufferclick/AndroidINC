@@ -41,20 +41,25 @@ jobs:
 
     - name: Create Release (on main branch push)
       if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-      uses: softprops/action-gh-release@v2
-      with:
-        files: app/build/outputs/apk/debug/app-debug.apk
-        tag_name: v1.0.0
-        name: AndroidINC HelloApp v1.0.0
-        draft: false
-        prerelease: false
-        body: |
-          AndroidINC HelloApp - White "hello" text in the center
-          
-          ## Features
-          - Simple Android app displaying white "hello" text centered on black background
-          - Built with Kotlin and Material Components
-          
-          ## Download
-          - [app-debug.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.0/app-debug.apk)
+      run: |
+        # Create or update release using gh CLI (preinstalled on runners)
+        RELEASE_TAG="v1.0.0"
+        RELEASE_NAME="AndroidINC HelloApp v1.0.0"
+        RELEASE_BODY="AndroidINC HelloApp - White \"hello\" text in the center
+        
+        ## Features
+        - Simple Android app displaying white \"hello\" text centered on black background
+        - Built with Kotlin and Material Components
+        
+        ## Download
+        - [app-debug.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.0/app-debug.apk)"
+        
+        # Create release (or update if exists)
+        gh release create $RELEASE_TAG app/build/outputs/apk/debug/app-debug.apk \
+          --title "$RELEASE_NAME" \
+          --notes "$RELEASE_BODY" \
+          --draft=false \
+          --prerelease=false \
+          --clobber || true
+
 
