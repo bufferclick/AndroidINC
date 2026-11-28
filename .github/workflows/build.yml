@@ -21,17 +21,81 @@ jobs:
         distribution: 'temurin'
         java-version: '17'
 
-    - name: Set up Gradle Wrapper
+    # METHOD 1: Official Gradle Distribution Download (with proper directory structure)
+    - name: Method 1 - Download Gradle Distribution (Test 1)
+      id: method1
+      continue-on-error: true
       run: |
-        wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip -O gradlew.zip
-        unzip -q gradlew.zip -d .
-        mv gradle-8.5/gradlew .
-        chmod +x gradlew
-        rm gradlew.zip
-        rm -rf gradle-8.5
+        echo "Testing Method 1: Direct download and extraction"
+        wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip -O gradlew1.zip
+        unzip -q gradlew1.zip -d ./gradle1
+        if [ -f "./gradle1/gradle-8.5/gradlew" ]; then
+          mv ./gradle1/gradle-8.5/gradlew ./gradlew1
+          chmod +x ./gradlew1
+          echo "METHOD1_SUCCESS=true" >> $GITHUB_ENV
+          echo "Method 1 succeeded: gradlew available at ./gradlew1"
+        else
+          echo "METHOD1_SUCCESS=false" >> $GITHUB_ENV
+          echo "Method 1 failed: gradlew not found in expected location"
+        fi
+        rm -f gradlew1.zip
+        rm -rf ./gradle1
 
-    - name: Build with Gradle
-      run: ./gradlew assembleDebug
+    # METHOD 2: Use Gradle Wrapper Initialization (Test 2)
+    - name: Method 2 - Gradle Wrapper Init (Test 2)
+      id: method2
+      continue-on-error: true
+      run: |
+        echo "Testing Method 2: gradle wrapper initialization"
+        if command -v gradle &> /dev/null; then
+          gradle wrapper --gradle-version 8.5 --distribution-type all
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            echo "METHOD2_SUCCESS=true" >> $GITHUB_ENV
+            echo "Method 2 succeeded: gradlew initialized"
+          else
+            echo "METHOD2_SUCCESS=false" >> $GITHUB_ENV
+            echo "Method 2 failed: gradlew not created"
+          fi
+        else
+          echo "METHOD2_SUCCESS=false" >> $GITHUB_ENV
+          echo "Method 2 failed: gradle command not available"
+        fi
+
+    # METHOD 3: Direct Gradle Command (Test 3 - No gradlew needed)
+    - name: Method 3 - Direct Gradle Command (Test 3)
+      id: method3
+      continue-on-error: true
+      run: |
+        echo "Testing Method 3: Direct gradle command"
+        if command -v gradle &> /dev/null; then
+          echo "METHOD3_SUCCESS=true" >> $GITHUB_ENV
+          echo "Method 3 succeeded: gradle command available"
+        else
+          echo "METHOD3_SUCCESS=false" >> $GITHUB_ENV
+          echo "Method 3 failed: gradle command not available"
+        fi
+
+    # Determine which method worked and set up build command
+    - name: Determine Build Method
+      id: determine_method
+      run: |
+        if [ "${{ env.METHOD1_SUCCESS }}" = "true" ]; then
+          echo "Using Method 1: ./gradlew1 assembleDebug" >> $GITHUB_OUTPUT
+          echo "BUILD_CMD=./gradlew1 assembleDebug" >> $GITHUB_ENV
+        elif [ "${{ env.METHOD2_SUCCESS }}" = "true" ]; then
+          echo "Using Method 2: ./gradlew assembleDebug" >> $GITHUB_OUTPUT
+          echo "BUILD_CMD=./gradlew assembleDebug" >> $GITHUB_ENV
+        elif [ "${{ env.METHOD3_SUCCESS }}" = "true" ]; then
+          echo "Using Method 3: gradle assembleDebug" >> $GITHUB_OUTPUT
+          echo "BUILD_CMD=gradle assembleDebug" >> $GITHUB_ENV
+        else
+          echo "ERROR: All methods failed!"
+          exit 1
+        fi
+
+    - name: Build with Gradle (Selected Method)
+      run: ${{ env.BUILD_CMD }}
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
